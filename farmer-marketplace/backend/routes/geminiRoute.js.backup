@@ -1,0 +1,62 @@
+// routes/geminiRoute.js
+import express from "express";
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import dotenv from "dotenv";
+
+dotenv.config();
+const router = express.Router();
+
+// Initialize Gemini client
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+
+// POST /api/gemini/ask
+router.post("/ask", async (req, res) => {
+  try {
+    const { prompt } = req.body;
+
+    if (!prompt) {
+      return res.status(400).json({ error: "Prompt required" });
+    }
+
+    // Off-topic check
+    if (!isOnTopic(prompt)) {
+      return res.json({
+        response: "Sorry, I don’t have context for that question."
+      });
+    }
+
+    // System context message for Gemini
+    const systemMessage = `
+You are an assistant for the Farmer Market website.
+Only answer questions related to website features: buyer, seller, registration, login, dashboard, marketplace, products, chat, messages, category filter.
+If user asks something unrelated, reply: "Sorry, I don’t have context for that question."
+Keep responses short and clear.
+`;
+
+    // Call Gemini API
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: `${systemMessage}\nUser: ${prompt}\nAssistant:`
+    });
+
+    res.json({ response: response.text });
+
+  } catch (err) {
+    console.error("Gemini API Error:", err.message);
+    
+    // Better error handling
+    if (err.message?.includes("API key") || err.message?.includes("API_KEY")) {
+      return res.status(500).json({ 
+        error: "API configuration error. Please check the API key.",
+        response: "I'm having trouble connecting to my AI service. Please try again later! 🤖"
+      });
+    }
+    
+    res.status(500).json({ 
+      error: "Failed to get AI response. Please try again.",
+      response: "I'm experiencing technical difficulties. Please try again in a moment! 😊"
+    });
+  }
+});
+
+export default router;
